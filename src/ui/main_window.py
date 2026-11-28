@@ -884,16 +884,16 @@ class MainWindow(QMainWindow):
         self._loading_ui = True
         try:
             self._config.audio.file_path = BUILTIN_AUDIO_REL
-            self._config.audio.start_sec = 15.0
+            self._config.audio.start_sec = 0.0
             self._config.audio.duration_sec = 0.0
             self._config.audio.fadeout_sec = 1.5
             self.audio_path_edit.setText(BUILTIN_AUDIO_DISPLAY)
-            self.start_sec_spin.setValue(15.0)
+            self.start_sec_spin.setValue(0.0)
             self.duration_sec_spin.setValue(0.0)
             self.fadeout_sec_spin.setValue(1.5)
         finally:
             self._loading_ui = False
-        self.status_label.setText("当前状态: 已恢复内置「雨爱司凤版」(15.0s 起播，默认放完)")
+        self.status_label.setText("当前状态: 已恢复内置「雨爱司凤版」(0.0s 起播，默认放完)")
 
     @Slot()
     def _on_audio_cfg_changed(self) -> None:

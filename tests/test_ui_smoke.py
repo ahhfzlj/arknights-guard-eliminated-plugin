@@ -19,14 +19,15 @@ def test_main_window_smoke_and_profile_switching(tmp_path):
     win = MainWindow(config_manager=cfg_mgr)
     try:
         assert win.profile_combo.count() >= 2
-        # Default audio starts as builtin Yuai at 15.0s, full length (0.0 -> "放完")
+        # Default audio starts as builtin Yuai at 0.0s, full length (0.0 -> "放完")
         assert win.audio_path_edit.text() == BUILTIN_AUDIO_DISPLAY
         assert win._config.audio.file_path == BUILTIN_AUDIO_REL
-        assert win.start_sec_spin.value() == 15.0
+        assert win.start_sec_spin.value() == 0.0
         assert win.duration_sec_spin.value() == 0.0
         assert win.duration_sec_spin.specialValueText() == "放完"
 
         win.audio_path_edit.setText("D:/audio/test.mp3")
+        win.start_sec_spin.setValue(5.0)
         win.duration_sec_spin.setValue(12.0)
         win.threshold_slider.setValue(80)
         assert win._config.profiles["PC 端"].threshold == 0.80
@@ -41,7 +42,7 @@ def test_main_window_smoke_and_profile_switching(tmp_path):
         win.restore_builtin_audio_btn.click()
         assert win.audio_path_edit.text() == BUILTIN_AUDIO_DISPLAY
         assert win._config.audio.file_path == BUILTIN_AUDIO_REL
-        assert win.start_sec_spin.value() == 15.0
+        assert win.start_sec_spin.value() == 0.0
         assert win.duration_sec_spin.value() == 0.0
 
         win.manual_reset()
@@ -66,7 +67,7 @@ def test_main_window_simulation_and_builtin_image_test(tmp_path):
         win.sim_plus_one_btn.click()
         assert "当前淘汰数: 1" in win.count_label.text()
         assert len(played) == 1
-        assert played[0] == (BUILTIN_AUDIO_REL, 15.0)
+        assert played[0] == (BUILTIN_AUDIO_REL, 0.0)
 
         win.sim_plus_two_btn.click()
         assert "当前淘汰数: 3" in win.count_label.text()

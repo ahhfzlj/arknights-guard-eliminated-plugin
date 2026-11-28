@@ -1,17 +1,17 @@
-.venv/
-build/
-dist/
-dist_release/
+/.venv/
+/build/
+/dist/
+/dist_release/
 __pycache__/
 *.pyc
 *.pyo
 .pytest_cache/
 .pytest_tmp/
 .onefile_verify/
-config.json
-config/
-debug/
-user_templates/
+/config.json
+/config/
+/debug/
+/user_templates/
 *.ncm
 M800001UYzN01xNPsa.mp3
 DJ冷冰冰 - 雨爱.mp3

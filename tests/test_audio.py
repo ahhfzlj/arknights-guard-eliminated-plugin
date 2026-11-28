@@ -143,7 +143,7 @@ def test_audio_player_play_to_end_when_duration_zero(monkeypatch):
     try:
         ok, err = player.play_clip(
             file_path="assets/audio/yuai_sifeng.mp3",
-            start_sec=15.0,
+            start_sec=0.0,
             duration_sec=0.0,
             fadeout_sec=1.5,
             volume=0.8,

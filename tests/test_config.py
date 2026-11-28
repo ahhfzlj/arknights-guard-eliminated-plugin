@@ -147,11 +147,11 @@ def test_builtin_audio_and_sample_paths_non_frozen_and_frozen(monkeypatch, tmp_p
     assert get_builtin_test_image_path() == meipass_dir / BUILTIN_TEST_IMAGE_REL
 
 
-def test_default_audio_config_uses_builtin_yuai_at_15s(tmp_path):
+def test_default_audio_config_uses_builtin_yuai_from_start(tmp_path):
     cfg_path = tmp_path / "config.json"
     cfg = ConfigManager(cfg_path).load()
     assert cfg.audio.file_path == BUILTIN_AUDIO_REL
-    assert cfg.audio.start_sec == 15.0
+    assert cfg.audio.start_sec == 0.0
     assert cfg.audio.duration_sec == 0.0
     assert cfg.audio.fadeout_sec == 1.5
 
@@ -159,5 +159,5 @@ def test_default_audio_config_uses_builtin_yuai_at_15s(tmp_path):
     cfg_path.write_text(json.dumps({"audio": {"file_path": ""}}), encoding="utf-8")
     migrated = ConfigManager(cfg_path).load()
     assert migrated.audio.file_path == BUILTIN_AUDIO_REL
-    assert migrated.audio.start_sec == 15.0
+    assert migrated.audio.start_sec == 0.0
     assert migrated.audio.duration_sec == 0.0
