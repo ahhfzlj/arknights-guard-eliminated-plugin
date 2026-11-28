@@ -273,9 +273,12 @@ class MainWindow(QMainWindow):
         self.start_sec_spin.setSuffix(" s")
 
         self.duration_sec_spin = QDoubleSpinBox()
-        self.duration_sec_spin.setRange(0.5, 3600.0)
+        self.duration_sec_spin.setRange(0.0, 3600.0)
+        self.duration_sec_spin.setSingleStep(1.0)
         self.duration_sec_spin.setDecimals(1)
         self.duration_sec_spin.setSuffix(" s")
+        self.duration_sec_spin.setSpecialValueText("放完")
+        self.duration_sec_spin.setToolTip("设为 0.0 时完整播放至音频自然结束")
 
         self.fadeout_sec_spin = QDoubleSpinBox()
         self.fadeout_sec_spin.setRange(0.0, 60.0)
@@ -882,15 +885,15 @@ class MainWindow(QMainWindow):
         try:
             self._config.audio.file_path = BUILTIN_AUDIO_REL
             self._config.audio.start_sec = 15.0
-            self._config.audio.duration_sec = 10.0
+            self._config.audio.duration_sec = 0.0
             self._config.audio.fadeout_sec = 1.5
             self.audio_path_edit.setText(BUILTIN_AUDIO_DISPLAY)
             self.start_sec_spin.setValue(15.0)
-            self.duration_sec_spin.setValue(10.0)
+            self.duration_sec_spin.setValue(0.0)
             self.fadeout_sec_spin.setValue(1.5)
         finally:
             self._loading_ui = False
-        self.status_label.setText("当前状态: 已恢复内置「雨爱司凤版」(15.0s 起播)")
+        self.status_label.setText("当前状态: 已恢复内置「雨爱司凤版」(15.0s 起播，默认放完)")
 
     @Slot()
     def _on_audio_cfg_changed(self) -> None:

@@ -19,12 +19,15 @@ def test_main_window_smoke_and_profile_switching(tmp_path):
     win = MainWindow(config_manager=cfg_mgr)
     try:
         assert win.profile_combo.count() >= 2
-        # Default audio starts as builtin Yuai at 15.0s
+        # Default audio starts as builtin Yuai at 15.0s, full length (0.0 -> "放完")
         assert win.audio_path_edit.text() == BUILTIN_AUDIO_DISPLAY
         assert win._config.audio.file_path == BUILTIN_AUDIO_REL
         assert win.start_sec_spin.value() == 15.0
+        assert win.duration_sec_spin.value() == 0.0
+        assert win.duration_sec_spin.specialValueText() == "放完"
 
         win.audio_path_edit.setText("D:/audio/test.mp3")
+        win.duration_sec_spin.setValue(12.0)
         win.threshold_slider.setValue(80)
         assert win._config.profiles["PC 端"].threshold == 0.80
 
@@ -39,6 +42,7 @@ def test_main_window_smoke_and_profile_switching(tmp_path):
         assert win.audio_path_edit.text() == BUILTIN_AUDIO_DISPLAY
         assert win._config.audio.file_path == BUILTIN_AUDIO_REL
         assert win.start_sec_spin.value() == 15.0
+        assert win.duration_sec_spin.value() == 0.0
 
         win.manual_reset()
         assert "已手动重置本局" in win.status_label.text()

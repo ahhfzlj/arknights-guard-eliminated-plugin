@@ -152,7 +152,7 @@ def test_default_audio_config_uses_builtin_yuai_at_15s(tmp_path):
     cfg = ConfigManager(cfg_path).load()
     assert cfg.audio.file_path == BUILTIN_AUDIO_REL
     assert cfg.audio.start_sec == 15.0
-    assert cfg.audio.duration_sec == 10.0
+    assert cfg.audio.duration_sec == 0.0
     assert cfg.audio.fadeout_sec == 1.5
 
     # Empty file_path in an older config falls back to builtin audio
@@ -160,3 +160,4 @@ def test_default_audio_config_uses_builtin_yuai_at_15s(tmp_path):
     migrated = ConfigManager(cfg_path).load()
     assert migrated.audio.file_path == BUILTIN_AUDIO_REL
     assert migrated.audio.start_sec == 15.0
+    assert migrated.audio.duration_sec == 0.0

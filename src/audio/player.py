@@ -92,7 +92,7 @@ class AudioPlayer:
         self,
         file_path: str,
         start_sec: float = 0.0,
-        duration_sec: float = 10.0,
+        duration_sec: float = 0.0,
         fadeout_sec: float = 1.5,
         volume: float = 0.8,
         retrigger_policy: str = "interrupt",
@@ -137,15 +137,17 @@ class AudioPlayer:
             except Exception as exc:
                 return False, f"音频播放失败: {exc}"
 
-            dur = max(0.2, float(duration_sec))
-            fade = max(0.0, float(fadeout_sec))
-            delay = compute_fadeout_delay_sec(dur, fade)
-            fadeout_ms = int(round(min(dur, fade) * 1000))
+            dur = float(duration_sec)
+            if dur > 0.0:
+                dur = max(0.2, dur)
+                fade = max(0.0, float(fadeout_sec))
+                delay = compute_fadeout_delay_sec(dur, fade)
+                fadeout_ms = int(round(min(dur, fade) * 1000))
 
-            timer = threading.Timer(delay, self._on_fadeout_timer, args=(gen_id, fadeout_ms))
-            timer.daemon = True
-            self._fadeout_timer = timer
-            timer.start()
+                timer = threading.Timer(delay, self._on_fadeout_timer, args=(gen_id, fadeout_ms))
+                timer.daemon = True
+                self._fadeout_timer = timer
+                timer.start()
             return True, ""
 
     def _on_fadeout_timer(self, gen_id: int, fadeout_ms: int) -> None:

@@ -135,3 +135,24 @@ def test_audio_player_plays_builtin_relative_mp3_at_15s(monkeypatch):
         assert player.is_playing() is True
     finally:
         player.shutdown()
+
+
+def test_audio_player_play_to_end_when_duration_zero(monkeypatch):
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    player = AudioPlayer()
+    try:
+        ok, err = player.play_clip(
+            file_path="assets/audio/yuai_sifeng.mp3",
+            start_sec=15.0,
+            duration_sec=0.0,
+            fadeout_sec=1.5,
+            volume=0.8,
+            retrigger_policy="interrupt",
+            is_trigger=True,
+        )
+        assert ok is True, f"Failed playing builtin mp3 to end: {err}"
+        assert err == ""
+        assert player.is_playing() is True
+        assert player._fadeout_timer is None
+    finally:
+        player.shutdown()
