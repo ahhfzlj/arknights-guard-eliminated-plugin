@@ -122,7 +122,7 @@ class RoiSelectorDialog(QDialog):
         self._mode = mode
         self.selected_roi_rel: list[float] | None = None
         self.selected_patch_bgr: np.ndarray | None = None
-        self.extract_white_mask: bool = True
+        self.extract_red_mask: bool = True
         self.template_name: str = ""
 
         self.setWindowTitle("框选队友状态栏区域 (ROI)" if mode == "roi" else "截取自定义淘汰模板")
@@ -130,9 +130,9 @@ class RoiSelectorDialog(QDialog):
 
         layout = QVBoxLayout(self)
         tip = (
-            "在 720p 归一化画面上拖拽框选整个左侧队友头像状态栏区域："
+            "在 720p 归一化画面上拖拽框选整个左侧队友状态栏区域："
             if mode == "roi"
-            else "请紧贴某个白色或自定义淘汰图标外框拖拽框选："
+            else "请紧贴某个红色或自定义淘汰图标外框拖拽框选："
         )
         layout.addWidget(QLabel(tip))
 
@@ -144,15 +144,15 @@ class RoiSelectorDialog(QDialog):
         layout.addWidget(self._coord_label)
 
         self._name_edit: QLineEdit | None = None
-        self._white_mask_chk: QCheckBox | None = None
+        self._red_mask_chk: QCheckBox | None = None
         if mode == "template":
             row = QHBoxLayout()
             row.addWidget(QLabel("模板名称:"))
-            self._name_edit = QLineEdit("自定义淘汰模板")
+            self._name_edit = QLineEdit("自定义红色淘汰模板")
             row.addWidget(self._name_edit)
-            self._white_mask_chk = QCheckBox("提取白色透明掩码（推荐用于白色 ××o 图标）")
-            self._white_mask_chk.setChecked(True)
-            row.addWidget(self._white_mask_chk)
+            self._red_mask_chk = QCheckBox("提取红色 ××o 图标模板（推荐）")
+            self._red_mask_chk.setChecked(True)
+            row.addWidget(self._red_mask_chk)
             layout.addLayout(row)
 
         btn_row = QHBoxLayout()
@@ -207,5 +207,5 @@ class RoiSelectorDialog(QDialog):
 
         if self._mode == "template":
             self.template_name = (self._name_edit.text().strip() if self._name_edit else "") or "自定义模板"
-            self.extract_white_mask = self._white_mask_chk.isChecked() if self._white_mask_chk else True
+            self.extract_red_mask = self._red_mask_chk.isChecked() if self._red_mask_chk else True
         self.accept()

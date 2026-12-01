@@ -3,9 +3,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-BUILTIN_TEMPLATE_REL = "assets/templates/eliminated_white_default.png"
+BUILTIN_TEMPLATE_REL = "assets/templates/eliminated_red_default.png"
 BUILTIN_AUDIO_REL = "assets/audio/yuai_sifeng.mp3"
-BUILTIN_TEST_IMAGE_REL = "assets/samples/eliminated_ref.jpg"
+BUILTIN_TEST_IMAGE_REL = "assets/samples/eliminated_full_game_ref.jpg"
 
 
 def get_app_dir() -> Path:

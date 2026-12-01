@@ -49,7 +49,7 @@ def run_self_check() -> int:
     spec = TemplateSpec.from_file(
         default_entry.name,
         tmpl_path,
-        white_filter=default_entry.white_filter,
+        color_filter=default_entry.color_filter,
         multi_scale=default_entry.multi_scale,
     )
     if spec is None:
@@ -57,7 +57,7 @@ def run_self_check() -> int:
         return 3
 
     detector = EliminationDetector([spec])
-    res = detector.detect(np.zeros((200, 200, 3), dtype=np.uint8), threshold=0.72)
+    res = detector.detect(np.zeros((200, 200, 3), dtype=np.uint8), threshold=0.75)
     if res.count != 0:
         print("SELF_CHECK_FAIL: Non-zero detection on blank frame", file=sys.stderr)
         return 4
@@ -68,7 +68,7 @@ def run_self_check() -> int:
         return 6
     sample_raw = cv2.imdecode(np.fromfile(str(sample_path), dtype=np.uint8), cv2.IMREAD_COLOR)
     sample_norm = normalize_frame(sample_raw, target_short_side=720)
-    if sample_norm is None or detector.detect(sample_norm, threshold=0.72).count != 4:
+    if sample_norm is None or detector.detect(sample_norm, threshold=0.75).count != 3:
         print("SELF_CHECK_FAIL: Builtin test image detection mismatch", file=sys.stderr)
         return 7
 

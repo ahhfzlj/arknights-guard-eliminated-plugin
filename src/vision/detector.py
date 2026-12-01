@@ -7,21 +7,33 @@ from typing import Iterable
 import cv2
 import numpy as np
 
+from src.vision.template_extractor import compute_red_excess
+
 
 @dataclass
 class TemplateSpec:
     name: str
     image: np.ndarray  # BGR or BGRA uint8
-    white_filter: bool = True
+    color_filter: str = "red"  # "red" | "white" | "none"
+    white_filter: bool | None = None  # deprecated alias for backward compatibility
     multi_scale: bool = True
-    scales: tuple[float, ...] = (0.38, 0.44, 0.50, 0.56, 0.63, 0.70, 0.78, 0.88, 1.00, 1.15, 1.35, 1.55, 1.75)
+    scales: tuple[float, ...] = (0.58, 0.68, 0.78, 0.88, 1.00, 1.12, 1.28, 1.48, 1.72, 2.00)
+
+    def __post_init__(self) -> None:
+        if self.white_filter is True:
+            self.color_filter = "white"
+        elif self.white_filter is False and self.color_filter == "red":
+            self.color_filter = "none"
+        if self.color_filter not in ("red", "white", "none"):
+            self.color_filter = "none"
 
     @classmethod
     def from_file(
         cls,
         name: str,
         path: str | Path,
-        white_filter: bool = True,
+        color_filter: str = "red",
+        white_filter: bool | None = None,
         multi_scale: bool = True,
     ) -> "TemplateSpec | None":
         p = Path(path)
@@ -32,7 +44,13 @@ class TemplateSpec:
         img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
         if img is None:
             return None
-        return cls(name=name, image=img, white_filter=white_filter, multi_scale=multi_scale)
+        return cls(
+            name=name,
+            image=img,
+            color_filter=color_filter,
+            white_filter=white_filter,
+            multi_scale=multi_scale,
+        )
 
 
 @dataclass
@@ -97,12 +115,11 @@ def _is_white_stroke_match(
     ys, xs = np.where(stroke_mask)
     if len(xs) < 8:
         return True
-    pixels = patch_bgr[ys, xs]  # (N, 3) BGR
+    pixels = patch_bgr[ys, xs]
     mean_b = float(pixels[:, 0].mean())
     mean_g = float(pixels[:, 1].mean())
     mean_r = float(pixels[:, 2].mean())
 
-    # Reject colored/red icons (e.g. red icon has high R, low B -> R - B > 45 and low B)
     if mean_b < 135.0 or mean_g < 135.0 or mean_r < 140.0:
         return False
     if (mean_r - mean_b) > 45.0:
@@ -112,8 +129,32 @@ def _is_white_stroke_match(
     return True
 
 
+def _is_red_stroke_match(
+    patch_bgr: np.ndarray,
+    stroke_mask: np.ndarray,
+) -> bool:
+    """Verify that the matched stroke pixels in patch_bgr are strongly red-dominant."""
+    if patch_bgr.shape[:2] != stroke_mask.shape[:2]:
+        return False
+    ys, xs = np.where(stroke_mask)
+    if len(xs) < 8:
+        return True
+    pixels = patch_bgr[ys, xs]
+    mean_b = float(pixels[:, 0].mean())
+    mean_g = float(pixels[:, 1].mean())
+    mean_r = float(pixels[:, 2].mean())
+
+    if mean_r < 75.0:
+        return False
+    if (mean_r - mean_g) < 22.0:
+        return False
+    if (mean_r - 0.65 * mean_g - 0.35 * mean_b) < 18.0:
+        return False
+    return True
+
+
 class EliminationDetector:
-    """Multi-template, multi-scale masked template matching with white purity filter and NMS."""
+    """Multi-template, multi-scale template matching with color purity filter and NMS."""
 
     def __init__(
         self,
@@ -126,7 +167,7 @@ class EliminationDetector:
     def set_templates(self, templates: list[TemplateSpec]) -> None:
         self.templates = list(templates)
 
-    def detect(self, roi_bgr: np.ndarray | None, threshold: float = 0.72) -> DetectionResult:
+    def detect(self, roi_bgr: np.ndarray | None, threshold: float = 0.75) -> DetectionResult:
         if roi_bgr is None or not isinstance(roi_bgr, np.ndarray) or roi_bgr.ndim != 3:
             return DetectionResult()
         rh, rw = roi_bgr.shape[:2]
@@ -135,6 +176,7 @@ class EliminationDetector:
 
         bgr = roi_bgr[:, :, :3]
         roi_gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        roi_red = compute_red_excess(bgr) if any(s.color_filter == "red" for s in self.templates) else None
         candidates: list[DetectionBox] = []
         global_max_score = 0.0
 
@@ -156,7 +198,13 @@ class EliminationDetector:
                 tmpl_mask = None
                 tmpl_gray = img
 
-            if spec.white_filter:
+            cf = spec.color_filter
+            tmpl_red = compute_red_excess(tmpl_bgr) if cf == "red" else None
+
+            if cf == "red" and tmpl_red is not None:
+                cutoff = max(28.0, float(np.percentile(tmpl_red, 65)))
+                base_stroke = tmpl_red >= cutoff
+            elif cf == "white":
                 if tmpl_mask is not None and np.any(tmpl_mask > 0):
                     valid_vals = tmpl_gray[tmpl_mask > 0]
                     cutoff = max(140.0, float(np.percentile(valid_vals, 65)))
@@ -179,12 +227,14 @@ class EliminationDetector:
                 if sw == base_w and sh == base_h:
                     s_gray = tmpl_gray
                     s_bgr = tmpl_bgr
+                    s_red = tmpl_red
                     s_mask = tmpl_mask
                     s_stroke = base_stroke
                 else:
                     interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
                     s_gray = cv2.resize(tmpl_gray, (sw, sh), interpolation=interp)
                     s_bgr = cv2.resize(tmpl_bgr, (sw, sh), interpolation=interp)
+                    s_red = cv2.resize(tmpl_red, (sw, sh), interpolation=interp) if tmpl_red is not None else None
                     s_mask = (
                         cv2.resize(tmpl_mask, (sw, sh), interpolation=cv2.INTER_NEAREST)
                         if tmpl_mask is not None
@@ -200,7 +250,9 @@ class EliminationDetector:
                     continue
 
                 try:
-                    if spec.white_filter:
+                    if cf == "red" and roi_red is not None and s_red is not None:
+                        res = cv2.matchTemplate(roi_red, s_red, cv2.TM_CCOEFF_NORMED, mask=s_mask)
+                    elif cf == "white":
                         res = cv2.matchTemplate(roi_gray, s_gray, cv2.TM_CCOEFF_NORMED, mask=s_mask)
                     else:
                         res = cv2.matchTemplate(bgr, s_bgr, cv2.TM_CCOEFF_NORMED, mask=s_mask)
@@ -212,29 +264,38 @@ class EliminationDetector:
                     continue
 
                 local_max = float(res.max())
-                # Keep local maxima above threshold (plus small margin for 3x3 peak suppression)
                 if local_max < threshold:
-                    if not spec.white_filter:
+                    if cf == "none":
                         global_max_score = max(global_max_score, min(1.0, local_max))
                     continue
 
                 dilated = cv2.dilate(res, np.ones((3, 3), dtype=np.uint8))
                 ys, xs = np.where((res >= threshold) & (res >= dilated - 1e-6))
 
-                # Sort candidate peaks descending and cap per-scale checks
                 scores = res[ys, xs]
                 order = np.argsort(scores)[::-1][:100]
                 for idx in order:
                     y = int(ys[idx])
                     x = int(xs[idx])
                     score = float(min(1.0, scores[idx]))
-                    patch_gray = roi_gray[y : y + sh, x : x + sw]
-                    if float(patch_gray.std()) < 10.0:
-                        continue
-                    if spec.white_filter and s_stroke is not None:
+                    if cf == "red" and roi_red is not None:
+                        patch_red = roi_red[y : y + sh, x : x + sw]
+                        if float(patch_red.std()) < 6.0:
+                            continue
+                    else:
+                        patch_gray = roi_gray[y : y + sh, x : x + sw]
+                        if float(patch_gray.std()) < 10.0:
+                            continue
+
+                    if cf == "red" and s_stroke is not None:
+                        patch_bgr = bgr[y : y + sh, x : x + sw]
+                        if not _is_red_stroke_match(patch_bgr, s_stroke):
+                            continue
+                    elif cf == "white" and s_stroke is not None:
                         patch_bgr = bgr[y : y + sh, x : x + sw]
                         if not _is_white_stroke_match(patch_bgr, s_stroke):
                             continue
+
                     global_max_score = max(global_max_score, score)
                     candidates.append(
                         DetectionBox(

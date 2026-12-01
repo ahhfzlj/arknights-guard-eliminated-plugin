@@ -17,7 +17,7 @@ class ProfileConfig:
     target_name: str = ""
     screencap_method: str = "FramePool"
     roi_rel: list[float] = field(default_factory=lambda: [0.0, 0.12, 0.18, 0.72])
-    threshold: float = 0.72
+    threshold: float = 0.75
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "ProfileConfig":
@@ -136,7 +136,7 @@ class TemplateEntry:
     name: str
     path: str
     enabled: bool = True
-    white_filter: bool = True
+    color_filter: str = "red"  # "red" | "white" | "none"
     multi_scale: bool = True
     builtin: bool = False
 
@@ -144,13 +144,30 @@ class TemplateEntry:
     def from_dict(cls, data: dict[str, Any] | None) -> "TemplateEntry | None":
         if not isinstance(data, dict) or not data.get("path"):
             return None
+        raw_cf = data.get("color_filter")
+        if raw_cf in ("red", "white", "none"):
+            color_filter = str(raw_cf)
+        elif "white_filter" in data:
+            color_filter = "white" if bool(data.get("white_filter")) else "none"
+        else:
+            color_filter = "none"
+
+        path = str(data["path"])
+        name = str(data.get("name", Path(path).stem))
+        builtin = bool(data.get("builtin", False))
+        # Migrate legacy builtin white template to builtin red template
+        if builtin and path == "assets/templates/eliminated_white_default.png":
+            path = DEFAULT_BUILTIN_TEMPLATE_REL
+            name = "默认红色淘汰图标"
+            color_filter = "red"
+
         return cls(
-            name=str(data.get("name", Path(str(data["path"])).stem)),
-            path=str(data["path"]),
+            name=name,
+            path=path,
             enabled=bool(data.get("enabled", True)),
-            white_filter=bool(data.get("white_filter", False)),
+            color_filter=color_filter,
             multi_scale=bool(data.get("multi_scale", True)),
-            builtin=bool(data.get("builtin", False)),
+            builtin=builtin,
         )
 
 
@@ -161,14 +178,14 @@ def default_profiles() -> dict[str, ProfileConfig]:
             target_name="",
             screencap_method="FramePool",
             roi_rel=[0.0, 0.12, 0.18, 0.72],
-            threshold=0.72,
+            threshold=0.75,
         ),
         "模拟器端": ProfileConfig(
             mode="adb",
             target_name="",
             screencap_method="FramePool",
             roi_rel=[0.0, 0.12, 0.18, 0.72],
-            threshold=0.72,
+            threshold=0.75,
         ),
     }
 
@@ -176,10 +193,10 @@ def default_profiles() -> dict[str, ProfileConfig]:
 def default_templates() -> list[TemplateEntry]:
     return [
         TemplateEntry(
-            name="默认白色淘汰图标",
+            name="默认红色淘汰图标",
             path=DEFAULT_BUILTIN_TEMPLATE_REL,
             enabled=True,
-            white_filter=True,
+            color_filter="red",
             multi_scale=True,
             builtin=True,
         )

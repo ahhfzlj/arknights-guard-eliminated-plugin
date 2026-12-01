@@ -55,7 +55,7 @@ from src.paths import (
 from src.ui.roi_dialog import RoiSelectorDialog, bgr_to_pixmap
 from src.vision.detector import EliminationDetector, TemplateSpec
 from src.vision.simulator import EliminationSimulator
-from src.vision.template_extractor import extract_white_icon_template
+from src.vision.template_extractor import extract_red_icon_template
 
 BUILTIN_AUDIO_DISPLAY = "[内置] 雨爱司凤版"
 
@@ -190,8 +190,8 @@ class MainWindow(QMainWindow):
         thresh_row.addWidget(QLabel("匹配阈值:"))
         self.threshold_slider = QSlider(Qt.Orientation.Horizontal)
         self.threshold_slider.setRange(40, 98)
-        self.threshold_slider.setValue(72)
-        self.threshold_val_label = QLabel("0.72")
+        self.threshold_slider.setValue(75)
+        self.threshold_val_label = QLabel("0.75")
         self.threshold_val_label.setMinimumWidth(40)
         thresh_row.addWidget(self.threshold_slider, stretch=1)
         thresh_row.addWidget(self.threshold_val_label)
@@ -236,7 +236,7 @@ class MainWindow(QMainWindow):
         right_col.addWidget(trig_group)
 
         # Template Manager Group
-        tmpl_group = QGroupBox("淘汰图标模板（方案 A：左列白色 ××o 掩码）")
+        tmpl_group = QGroupBox("淘汰图标模板（默认识别红色 ××o 图标）")
         tmpl_layout = QVBoxLayout(tmpl_group)
         self.template_list = QListWidget()
         self.template_list.setMaximumHeight(130)
@@ -244,7 +244,7 @@ class MainWindow(QMainWindow):
 
         tmpl_btns = QHBoxLayout()
         self.import_tmpl_btn = QPushButton("导入图片")
-        self.toggle_white_btn = QPushButton("切换白色排红")
+        self.toggle_white_btn = QPushButton("切换颜色过滤")
         self.del_tmpl_btn = QPushButton("删除选中")
         tmpl_btns.addWidget(self.import_tmpl_btn)
         tmpl_btns.addWidget(self.toggle_white_btn)
@@ -454,10 +454,11 @@ class MainWindow(QMainWindow):
     def _refresh_template_list(self) -> None:
         self.template_list.blockSignals(True)
         self.template_list.clear()
+        cf_labels = {"red": "红色过滤", "white": "白色过滤", "none": "无颜色过滤"}
         for entry in self._config.templates:
             tag = "内置" if entry.builtin else "自定义"
-            wf = "白色排红:开" if entry.white_filter else "白色排红:关"
-            item = QListWidgetItem(f"[{tag}] {entry.name} ({wf})")
+            cf = cf_labels.get(entry.color_filter, "无颜色过滤")
+            item = QListWidgetItem(f"[{tag}] {entry.name} ({cf})")
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if entry.enabled else Qt.CheckState.Unchecked)
             self.template_list.addItem(item)
@@ -472,7 +473,7 @@ class MainWindow(QMainWindow):
             spec = TemplateSpec.from_file(
                 name=entry.name,
                 path=p,
-                white_filter=entry.white_filter,
+                color_filter=entry.color_filter,
                 multi_scale=entry.multi_scale,
             )
             if spec is not None:
@@ -743,13 +744,13 @@ class MainWindow(QMainWindow):
             return
 
         patch = dlg.selected_patch_bgr
-        white_filter = dlg.extract_white_mask
-        if white_filter:
-            extracted = extract_white_icon_template(patch)
+        color_filter = "red" if dlg.extract_red_mask else "none"
+        if dlg.extract_red_mask:
+            extracted = extract_red_icon_template(patch)
             if extracted is None:
-                QMessageBox.warning(self, "提取失败", "未在框选区域检测到足够亮的白色图标像素，将改用原图保存并关闭白色排红。")
+                QMessageBox.warning(self, "提取失败", "未在框选区域检测到足够明显的红色图标像素，将改用原图保存并关闭颜色过滤。")
                 to_save = patch
-                white_filter = False
+                color_filter = "none"
             else:
                 to_save = extracted
         else:
@@ -768,7 +769,7 @@ class MainWindow(QMainWindow):
                 name=dlg.template_name,
                 path=rel_str,
                 enabled=True,
-                white_filter=white_filter,
+                color_filter=color_filter,
                 multi_scale=True,
                 builtin=False,
             )
@@ -835,7 +836,7 @@ class MainWindow(QMainWindow):
                 name=src_path.stem,
                 path=str(Path("user_templates") / dst_name),
                 enabled=True,
-                white_filter=False,
+                color_filter="none",
                 multi_scale=True,
                 builtin=False,
             )
@@ -849,7 +850,9 @@ class MainWindow(QMainWindow):
         row = self.template_list.currentRow()
         if 0 <= row < len(self._config.templates):
             entry = self._config.templates[row]
-            entry.white_filter = not entry.white_filter
+            order = ("red", "none", "white")
+            cur = entry.color_filter if entry.color_filter in order else "none"
+            entry.color_filter = order[(order.index(cur) + 1) % len(order)]
             self._refresh_template_list()
             self.template_list.setCurrentRow(row)
             self._push_runtime_params_to_worker()

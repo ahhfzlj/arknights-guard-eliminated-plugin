@@ -36,7 +36,7 @@ def test_main_window_smoke_and_profile_switching(tmp_path):
         win.profile_combo.setCurrentText("模拟器端")
         assert win.audio_path_edit.text() == "D:/audio/test.mp3"
         assert win._config.current_profile().mode == "adb"
-        assert win.threshold_slider.value() == 72
+        assert win.threshold_slider.value() == 75
 
         # Restore builtin Yuai audio
         win.restore_builtin_audio_btn.click()
@@ -75,7 +75,7 @@ def test_main_window_simulation_and_builtin_image_test(tmp_path):
 
         win.manual_reset()
         win.test_builtin_img_btn.click()
-        assert "当前淘汰数: 4" in win.count_label.text()
+        assert "当前淘汰数: 3" in win.count_label.text()
         assert len(played) == 3
         assert win.preview_label.pixmap() is not None and not win.preview_label.pixmap().isNull()
     finally:

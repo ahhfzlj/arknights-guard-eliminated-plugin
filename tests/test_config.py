@@ -7,6 +7,7 @@ from pathlib import Path
 from src.config.manager import AppConfig, ConfigManager, ProfileConfig
 from src.paths import (
     BUILTIN_AUDIO_REL,
+    BUILTIN_TEMPLATE_REL,
     BUILTIN_TEST_IMAGE_REL,
     get_app_dir,
     get_builtin_audio_path,
@@ -21,9 +22,7 @@ def test_paths_non_frozen():
     res_dir = get_resource_dir()
     assert app_dir.exists()
     assert res_dir.exists()
-    assert resolve_resource_path("assets/templates/eliminated_white_default.png") == (
-        res_dir / "assets/templates/eliminated_white_default.png"
-    )
+    assert resolve_resource_path(BUILTIN_TEMPLATE_REL) == (res_dir / BUILTIN_TEMPLATE_REL)
 
 
 def test_paths_frozen_onedir(monkeypatch, tmp_path):
@@ -55,11 +54,14 @@ def test_default_config_has_pc_and_emulator_profiles(tmp_path):
     assert pc.mode == "win32"
     assert pc.screencap_method == "FramePool"
     assert pc.roi_rel == [0.0, 0.12, 0.18, 0.72]
-    assert pc.threshold == 0.72
+    assert pc.threshold == 0.75
 
     emu = cfg.profiles["模拟器端"]
     assert emu.mode == "adb"
-    assert emu.threshold == 0.72
+    assert emu.threshold == 0.75
+
+    assert cfg.templates[0].path == BUILTIN_TEMPLATE_REL
+    assert cfg.templates[0].color_filter == "red"
 
 
 def test_config_roundtrip_and_profile_switch_preserves_global_settings(tmp_path):
@@ -161,3 +163,28 @@ def test_default_audio_config_uses_builtin_yuai_from_start(tmp_path):
     assert migrated.audio.file_path == BUILTIN_AUDIO_REL
     assert migrated.audio.start_sec == 0.0
     assert migrated.audio.duration_sec == 0.0
+
+
+def test_old_builtin_white_template_migrates_to_builtin_red(tmp_path):
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "templates": [
+                    {
+                        "name": "默认白色淘汰图标",
+                        "path": "assets/templates/eliminated_white_default.png",
+                        "enabled": True,
+                        "white_filter": True,
+                        "multi_scale": True,
+                        "builtin": True,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    migrated = ConfigManager(cfg_path).load()
+    assert migrated.templates[0].path == BUILTIN_TEMPLATE_REL
+    assert migrated.templates[0].color_filter == "red"
+    assert migrated.templates[0].name == "默认红色淘汰图标"
